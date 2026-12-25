@@ -1,8 +1,12 @@
 # Payment help desk
 
-A small support page where a visitor asks about a payment in chat. The chat is [AI Connect](https://github.com/tensorpass/aiconnect), so it runs on the visitor's own AI account, and the site's payment lookup is exposed to it as MCP tools.
+A small support page where a visitor asks about a payment in chat. The chat is [AI Connect](https://github.com/tensorpass/aiconnect), so it runs on the visitor's own AI account. A visitor who has not connected one gets a few free answers from TensorPass. The site's payment lookup is exposed to the chat as MCP tools.
 
 All payment data is sample data.
+
+Live demo: https://payment-helpdesk.104.207.82.48.sslip.io
+
+![The chat looks up TXN-1002 with get_transaction and says the bank transfer is pending](docs/screenshot.png)
 
 ## Run it
 
