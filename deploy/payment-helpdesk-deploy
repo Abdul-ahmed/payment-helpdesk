@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Install the release that the deploying user uploaded to ~/payment-helpdesk-release.tar.gz.
+# Lives at /usr/local/sbin/payment-helpdesk-deploy (root-owned) and takes no arguments. Unpacking, npm and the app
+# all run as the unprivileged `payment-helpdesk` user. Goes back to the previous release if /health fails.
+set -euo pipefail
+umask 027
+cd /
+
+NAME=payment-helpdesk
+OWNER=${SUDO_USER:?run this with sudo from your own account}
+SRC=/home/$OWNER/$NAME-release.tar.gz
+APP=/var/www/$NAME
+
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+PORT=$(sed -n 's/^PORT=//p' "$APP/shared/.env")
+[[ "$PORT" =~ ^[0-9]+$ ]] || { echo "no PORT in $APP/shared/.env"; exit 1; }
+
+as_app() { runuser -u "$NAME" -- "$@"; }
+healthy() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/health" 2>/dev/null; }
+switch_to() {
+    as_app ln -sfn "$1" "$APP/app.tmp"
+    mv -Tf "$APP/app.tmp" "$APP/app"
+    systemctl restart "$NAME"
+}
+
+TS=$(date +%Y%m%d-%H%M%S)
+NEW=$APP/releases/$TS
+as_app mkdir "$NEW"
+# The upload is read with its owner's rights, never root's.
+if ! runuser -u "$OWNER" -- cat "$SRC" | as_app tar -xz -C "$NEW" --no-same-owner --no-same-permissions \
+    || [ ! -f "$NEW/src/server.ts" ] || [ ! -f "$NEW/package-lock.json" ]; then
+    echo "missing or incomplete release at $SRC"; rm -rf "$NEW"; exit 1
+fi
+
+echo "installing packages..."
+if ! as_app env HOME="$APP/data" npm --prefix "$NEW" ci --omit=dev --no-audit --no-fund; then
+    echo "npm failed; the running version was not changed"; rm -rf "$NEW"; exit 1
+fi
+
+PREV=$(readlink -e "$APP/app" || true)
+switch_to "$NEW"
+for _ in $(seq 1 30); do healthy && break; sleep 1; done
+if healthy; then
+    echo "deployed $TS"
+    # Release names are dates, so they sort by age. Keep the 3 newest.
+    find "$APP/releases" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +4 | xargs -r rm -rf
+else
+    echo "health check failed"
+    journalctl -u "$NAME" -n 30 --no-pager || true
+    if [ -n "$PREV" ]; then
+        echo "going back to the previous version"
+        switch_to "$PREV"
+    else
+        systemctl stop "$NAME"
+    fi
+    rm -rf "$NEW"
+    exit 1
+fi

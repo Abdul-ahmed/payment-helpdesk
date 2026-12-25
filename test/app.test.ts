@@ -51,6 +51,13 @@ test('answers 429 with a wait time once an address is over the limit', async (t)
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 });
 
+test('visitors behind the proxy each get their own limit', async (t) => {
+  const url = await start(t, 1);
+  assert.equal((await post(url, listTools, { 'x-forwarded-for': '203.0.113.1' })).status, 200);
+  assert.equal((await post(url, listTools, { 'x-forwarded-for': '203.0.113.1' })).status, 429);
+  assert.equal((await post(url, listTools, { 'x-forwarded-for': '203.0.113.2' })).status, 200);
+});
+
 test('refuses bad requests with a clear status', async (t) => {
   const url = await start(t);
   assert.equal((await post(url, 'not json')).status, 400);

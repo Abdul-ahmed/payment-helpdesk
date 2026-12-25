@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { clientIp } from './clientIp.ts';
 import { createMcpServer } from './mcp.ts';
 import { isAllowedRequest } from './originCheck.ts';
 import { RateLimiter } from './rateLimit.ts';
@@ -22,7 +23,7 @@ export function createApp({ siteKey, allowedHosts, requestsPerMinute }: AppOptio
     if (!isAllowedRequest(req.headers.host, req.headers.origin, allowedHosts)) {
       return sendError(res, 403, 'Host or Origin not allowed');
     }
-    const waitSeconds = limiter.check(req.socket.remoteAddress ?? 'unknown');
+    const waitSeconds = limiter.check(clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for']?.toString()));
     if (waitSeconds > 0) {
       res.setHeader('retry-after', waitSeconds);
       return sendError(res, 429, 'Too many requests');
@@ -48,6 +49,11 @@ export function createApp({ siteKey, allowedHosts, requestsPerMinute }: AppOptio
     const path = (req.url ?? '/').split('?')[0];
 
     if (path === '/api/mcp') return handleMcp(req, res);
+
+    if (path === '/health') {
+      res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return;
+    }
 
     if (path === '/api/usage') {
       res.writeHead(200, { 'content-type': 'application/json' });

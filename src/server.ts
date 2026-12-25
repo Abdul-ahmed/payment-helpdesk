@@ -8,4 +8,5 @@ const app = createApp({
   requestsPerMinute: 60,
 });
 
-app.listen(port, () => console.log(`http://localhost:${port}`));
+// Only this machine can connect directly. In production, Caddy passes visitors on.
+app.listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));

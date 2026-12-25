@@ -1,0 +1,26 @@
+[Unit]
+Description=Payment help desk (chat page and MCP endpoint)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=payment-helpdesk
+Group=payment-helpdesk
+WorkingDirectory=/var/www/payment-helpdesk/app
+# PORT, ALLOWED_HOSTS and TENSORPASS_SITE_KEY
+EnvironmentFile=/var/www/payment-helpdesk/shared/.env
+Environment=HOME=/var/www/payment-helpdesk/data
+# server-setup.sh replaces @NODE@ with the path of the server's own Node.
+ExecStart=@NODE@ --import tsx src/server.ts
+Restart=always
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/payment-helpdesk/data
+
+[Install]
+WantedBy=multi-user.target
