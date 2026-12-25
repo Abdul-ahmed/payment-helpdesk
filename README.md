@@ -31,7 +31,7 @@ Then open http://localhost:3000 and ask "Why did TXN-1003 fail?"
 
 | Tool | What it does |
 | --- | --- |
-| `get_transaction` | Looks up one payment by its reference |
+| `get_transaction` | Looks up one payment by its reference, with the next step if it failed or is pending |
 | `list_recent_transactions` | Lists the latest payments, newest first |
 | `explain_failure` | Says why a payment failed or is pending, and what to do next |
 

@@ -17,7 +17,7 @@ const transactions: Transaction[] = [
   { reference: 'TXN-1004', amountKobo: 420_000, channel: 'card', status: 'failed', reason: 'Expired card', createdAt: '2026-12-24T11:25:00Z' },
 ];
 
-const nextSteps: Record<string, string> = {
+const failedSteps: Record<string, string> = {
   'Insufficient funds': 'Add money to the account, or use another one, then try the payment again.',
   'Expired card': 'Use a card that has not expired, or pay by bank transfer.',
 };
@@ -31,12 +31,17 @@ export function listRecentTransactions(limit: number): Transaction[] {
   return transactions.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
 }
 
-export function explainFailure({ reference, status, reason }: Transaction): string {
-  if (status === 'successful') return `${reference} was successful. There is nothing to fix.`;
-  if (status === 'pending') {
-    // Paying again while the first payment is pending could charge the customer twice.
-    return `${reference} is pending: ${reason ?? 'no reason given'}. Do not pay again yet. Wait for it to be confirmed or to fail.`;
-  }
-  const next = nextSteps[reason ?? ''] ?? 'Contact support with the payment reference before trying again.';
-  return `${reference} failed: ${reason ?? 'no reason given'}. ${next}`;
+/** What the customer should do next, or nothing when the payment was successful. */
+export function nextStep({ status, reason }: Transaction): string | undefined {
+  if (status === 'successful') return undefined;
+  // Paying again while the first payment is pending could charge the customer twice.
+  if (status === 'pending') return 'Do not pay again yet. Wait for it to be confirmed or to fail.';
+  return failedSteps[reason ?? ''] ?? 'Contact support with the payment reference before trying again.';
+}
+
+export function explainFailure(transaction: Transaction): string {
+  const { reference, status, reason } = transaction;
+  const next = nextStep(transaction);
+  if (!next) return `${reference} was successful. There is nothing to fix.`;
+  return `${reference} ${status === 'pending' ? 'is pending' : 'failed'}: ${reason ?? 'no reason given'}. ${next}`;
 }

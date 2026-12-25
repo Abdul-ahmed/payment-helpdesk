@@ -43,6 +43,26 @@ test('an MCP client can call every tool, and each call is counted', async (t) =>
   assert.deepEqual(usage, { get_transaction: 1, list_recent_transactions: 1, explain_failure: 2 });
 });
 
+test('a payment lookup includes the next step, and descriptions name no tools', async (t) => {
+  const url = await start(t);
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/api/mcp`)));
+  t.after(() => client.close());
+
+  const lookUp = async (reference: string) =>
+    JSON.stringify((await client.callTool({ name: 'get_transaction', arguments: { reference } })).content);
+  assert.match(await lookUp('TXN-1004'), /nextStep.*has not expired/);
+  assert.match(await lookUp('TXN-1002'), /nextStep.*Do not pay again/);
+  assert.doesNotMatch(await lookUp('TXN-1001'), /nextStep/);
+
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, 3);
+  for (const { description } of tools) {
+    assert.match(description ?? '', /never mention tools/);
+    for (const { name } of tools) assert.ok(!description?.includes(name));
+  }
+});
+
 test('answers 429 with a wait time once an address is over the limit', async (t) => {
   const url = await start(t, 1);
   assert.equal((await post(url, listTools)).status, 200);
